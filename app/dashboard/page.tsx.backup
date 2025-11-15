@@ -1,0 +1,424 @@
+// app/dashboard/page.tsx
+'use client'
+import React, { useEffect, useState } from 'react'
+import { useAuth } from '../../lib/useAuth'
+import { Users, Building2, FileText, Plus, Trash2, LogOut, Shield, ShieldAlert } from 'lucide-react'
+
+type Contact = { id: number; name: string | null; email: string | null; phone: string | null; signatureValid: boolean; createdAt: string }
+type Company = { id: number; name: string | null; industry: string | null; signatureValid: boolean; createdAt: string }
+type Note = { id: number; title: string | null; content: string | null; signatureValid: boolean; createdAt: string }
+
+type TabType = 'contacts' | 'companies' | 'notes'
+
+export default function DashboardPage() {
+  const { tenantId, tenantName, logout, isLoading } = useAuth()
+  const [activeTab, setActiveTab] = useState<TabType>('contacts')
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [notes, setNotes] = useState<Note[]>([])
+  
+  const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '' })
+  const [companyForm, setCompanyForm] = useState({ name: '', industry: '' })
+  const [noteForm, setNoteForm] = useState({ title: '', content: '' })
+  
+  const [msg, setMsg] = useState('')
+  const [msgType, setMsgType] = useState<'success' | 'error'>('success')
+  const [loading, setLoading] = useState(false)
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!isLoading && !tenantId) {
+      window.location.href = '/login'
+    }
+  }, [tenantId, isLoading])
+
+  function showMsg(text: string, type: 'success' | 'error') {
+    setMsg(text)
+    setMsgType(type)
+    setTimeout(() => setMsg(''), 3000)
+  }
+
+  // Load data based on active tab
+  useEffect(() => {
+    if (!tenantId) return
+
+    if (activeTab === 'contacts') loadContacts()
+    else if (activeTab === 'companies') loadCompanies()
+    else if (activeTab === 'notes') loadNotes()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tenantId])
+
+  async function loadContacts() {
+    if (!tenantId) return
+    try {
+      const res = await fetch(`/api/contacts?tenantId=${tenantId}`)
+      const data = await res.json()
+      setContacts(Array.isArray(data) ? data : data?.items || [])
+    } catch {
+      showMsg('Failed to load contacts', 'error')
+    }
+  }
+
+  async function loadCompanies() {
+    if (!tenantId) return
+    try {
+      const res = await fetch(`/api/companies?tenantId=${tenantId}`)
+      const data = await res.json()
+      setCompanies(Array.isArray(data) ? data : data?.items || [])
+    } catch {
+      showMsg('Failed to load companies', 'error')
+    }
+  }
+
+  async function loadNotes() {
+    if (!tenantId) return
+    try {
+      const res = await fetch(`/api/notes?tenantId=${tenantId}`)
+      const data = await res.json()
+      setNotes(Array.isArray(data) ? data : data?.items || [])
+    } catch {
+      showMsg('Failed to load notes', 'error')
+    }
+  }
+
+  async function createContact() {
+    if (!tenantId) return
+    setLoading(true)
+    try {
+      const res = await fetch('/api/contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, ...contactForm }),
+      })
+      if (res.ok) {
+        showMsg('Contact created', 'success')
+        setContactForm({ name: '', email: '', phone: '' })
+        loadContacts()
+      } else {
+        const err = await res.json()
+        showMsg(err.error || 'Failed to create contact', 'error')
+      }
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : 'Error creating contact', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function createCompany() {
+    if (!tenantId) return
+    setLoading(true)
+    try {
+      const res = await fetch('/api/companies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, ...companyForm }),
+      })
+      if (res.ok) {
+        showMsg('Company created', 'success')
+        setCompanyForm({ name: '', industry: '' })
+        loadCompanies()
+      } else {
+        const err = await res.json()
+        showMsg(err.error || 'Failed to create company', 'error')
+      }
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : 'Error creating company', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function createNote() {
+    if (!tenantId) return
+    setLoading(true)
+    try {
+      const res = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, ...noteForm }),
+      })
+      if (res.ok) {
+        showMsg('Note created', 'success')
+        setNoteForm({ title: '', content: '' })
+        loadNotes()
+      } else {
+        const err = await res.json()
+        showMsg(err.error || 'Failed to create note', 'error')
+      }
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : 'Error creating note', 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function deleteItem(type: 'contact' | 'company' | 'note', id: number) {
+    if (!tenantId) return
+    try {
+      const endpoint = type === 'contact' ? '/api/contacts' : type === 'company' ? '/api/companies' : '/api/notes'
+      const res = await fetch(endpoint, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, id }),
+      })
+      if (res.ok) {
+        showMsg(`${type} deleted`, 'success')
+        if (type === 'contact') loadContacts()
+        else if (type === 'company') loadCompanies()
+        else loadNotes()
+      } else {
+        showMsg('Failed to delete', 'error')
+      }
+    } catch (err) {
+      showMsg(err instanceof Error ? err.message : 'Error deleting', 'error')
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-linear-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+        <div className="text-white text-lg">Loading...</div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
+      {/* Header */}
+      <header className="bg-slate-800/50 border-b border-slate-700 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-white">{tenantName}</h1>
+            <p className="text-sm text-slate-400">Tenant ID: {tenantId}</p>
+          </div>
+          <button
+            onClick={logout}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition"
+          >
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {msg && (
+          <div
+            className={`mb-6 p-4 rounded-lg border ${
+              msgType === 'success'
+                ? 'bg-green-500/10 border-green-500/50 text-green-400'
+                : 'bg-red-500/10 border-red-500/50 text-red-400'
+            }`}
+          >
+            {msg}
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="flex gap-4 mb-8 border-b border-slate-700">
+          {(['contacts', 'companies', 'notes'] as TabType[]).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-6 py-3 font-medium transition-all ${
+                activeTab === tab
+                  ? 'text-blue-400 border-b-2 border-blue-400'
+                  : 'text-slate-400 hover:text-slate-300'
+              }`}
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        {/* Contacts Tab */}
+        {activeTab === 'contacts' && (
+          <div className="space-y-8">
+            <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+              <h2 className="text-lg font-bold text-white mb-4">Add Contact</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <input
+                  type="text"
+                  placeholder="Name"
+                  value={contactForm.name}
+                  onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                  className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="email"
+                  placeholder="Email"
+                  value={contactForm.email}
+                  onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                  className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone (optional)"
+                  value={contactForm.phone}
+                  onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                  className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={createContact}
+                disabled={loading || !contactForm.name || !contactForm.email}
+                className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed text-white font-medium rounded-lg transition"
+              >
+                Add Contact
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white">Contacts ({contacts.length})</h2>
+              {contacts.length === 0 ? (
+                <p className="text-slate-400 text-center py-8">No contacts yet</p>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  {contacts.map((contact) => (
+                    <div key={contact.id} className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+                      <h3 className="font-bold text-white mb-2">{contact.name || 'N/A'}</h3>
+                      <p className="text-sm text-slate-400 mb-1">Email: {contact.email || 'N/A'}</p>
+                      <p className="text-sm text-slate-400 mb-3">Phone: {contact.phone || 'N/A'}</p>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className={`text-xs px-2 py-1 rounded ${contact.signatureValid ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                          {contact.signatureValid ? 'Valid' : 'Invalid'}
+                        </span>
+                        <button
+                          onClick={() => deleteItem('contact', contact.id)}
+                          className="text-xs px-2 py-1 bg-red-600/50 hover:bg-red-600 text-red-200 rounded transition"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-500">{new Date(contact.createdAt).toLocaleDateString()}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Companies Tab */}
+        {activeTab === 'companies' && (
+          <div className="space-y-8">
+            <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+              <h2 className="text-lg font-bold text-white mb-4">Add Company</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <input
+                  type="text"
+                  placeholder="Company Name"
+                  value={companyForm.name}
+                  onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })}
+                  className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <input
+                  type="text"
+                  placeholder="Industry (optional)"
+                  value={companyForm.industry}
+                  onChange={(e) => setCompanyForm({ ...companyForm, industry: e.target.value })}
+                  className="px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={createCompany}
+                disabled={loading || !companyForm.name}
+                className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed text-white font-medium rounded-lg transition"
+              >
+                Add Company
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white">Companies ({companies.length})</h2>
+              {companies.length === 0 ? (
+                <p className="text-slate-400 text-center py-8">No companies yet</p>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  {companies.map((company) => (
+                    <div key={company.id} className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+                      <h3 className="font-bold text-white mb-2">{company.name || 'N/A'}</h3>
+                      <p className="text-sm text-slate-400 mb-3">Industry: {company.industry || 'N/A'}</p>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className={`text-xs px-2 py-1 rounded ${company.signatureValid ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                          {company.signatureValid ? 'Valid' : 'Invalid'}
+                        </span>
+                        <button
+                          onClick={() => deleteItem('company', company.id)}
+                          className="text-xs px-2 py-1 bg-red-600/50 hover:bg-red-600 text-red-200 rounded transition"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-500">{new Date(company.createdAt).toLocaleDateString()}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Notes Tab */}
+        {activeTab === 'notes' && (
+          <div className="space-y-8">
+            <div className="bg-slate-800 rounded-lg p-6 border border-slate-700">
+              <h2 className="text-lg font-bold text-white mb-4">Add Note</h2>
+              <div className="space-y-4 mb-4">
+                <input
+                  type="text"
+                  placeholder="Title"
+                  value={noteForm.title}
+                  onChange={(e) => setNoteForm({ ...noteForm, title: e.target.value })}
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <textarea
+                  placeholder="Content"
+                  value={noteForm.content}
+                  onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
+                  rows={4}
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <button
+                onClick={createNote}
+                disabled={loading || !noteForm.title || !noteForm.content}
+                className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-600 disabled:cursor-not-allowed text-white font-medium rounded-lg transition"
+              >
+                Add Note
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-white">Notes ({notes.length})</h2>
+              {notes.length === 0 ? (
+                <p className="text-slate-400 text-center py-8">No notes yet</p>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  {notes.map((note) => (
+                    <div key={note.id} className="bg-slate-800 rounded-lg p-4 border border-slate-700">
+                      <h3 className="font-bold text-white mb-2 truncate">{note.title || 'N/A'}</h3>
+                      <p className="text-sm text-slate-400 mb-3 line-clamp-3">{note.content || 'N/A'}</p>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className={`text-xs px-2 py-1 rounded ${note.signatureValid ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                          {note.signatureValid ? 'Valid' : 'Invalid'}
+                        </span>
+                        <button
+                          onClick={() => deleteItem('note', note.id)}
+                          className="text-xs px-2 py-1 bg-red-600/50 hover:bg-red-600 text-red-200 rounded transition"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-500">{new Date(note.createdAt).toLocaleDateString()}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}

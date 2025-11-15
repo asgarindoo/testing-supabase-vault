@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Tenant {
+  id        Int      @id @default(autoincrement())
+  name      String
+  publicKey String // Ed25519 public key
+  createdAt DateTime @default(now())
+
+  contacts  Contact[]
+  companies Company[]
+  notes     Note[]
+}
+
+model Contact {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name      String // encrypted
+  email     String // encrypted
+  phone     String? // encrypted
+  signature String // signature of raw JSON object
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+model Company {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  name      String // encrypted
+  industry  String? // encrypted
+  signature String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+model Note {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  title     String // encrypted
+  content   String // encrypted
+  signature String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
