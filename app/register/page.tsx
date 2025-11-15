@@ -11,6 +11,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [createdTenantId, setCreatedTenantId] = useState<number | null>(null)
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -28,17 +29,21 @@ export default function RegisterPage() {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || 'Registration failed')
-        return
-      }
+          // specific handling for duplicate name
+          if (res.status === 409) {
+            setError(data.error || 'Tenant name already registered')
+            return
+          }
 
-      setSuccess('Registration successful! Redirecting to login...')
-      // Store tenant ID for initial login
-      localStorage.setItem('lastTenantId', data.tenantId)
-      
-      setTimeout(() => {
-        router.push('/login')
-      }, 1500)
+          setError(data.error || 'Registration failed')
+          return
+      }
+        // Success: show tenant id so user can login
+        const tid = typeof data.tenantId === 'number' ? data.tenantId : Number(data.tenantId)
+        setCreatedTenantId(Number.isFinite(tid) ? tid : null)
+        setSuccess('Registration successful — use the Tenant ID below to login')
+        // Store tenant ID for initial login
+        if (tid) localStorage.setItem('lastTenantId', String(tid))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {
@@ -82,8 +87,27 @@ export default function RegisterPage() {
             )}
 
             {success && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm">
-                {success}
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm space-y-2">
+                <div>{success}</div>
+                {createdTenantId && (
+                  <div className="mt-2 flex items-center justify-between bg-white border border-zinc-200 rounded-md px-3 py-2">
+                    <div className="text-sm text-zinc-900 font-medium">Tenant ID: <span className="font-semibold">{createdTenantId}</span></div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => { navigator.clipboard?.writeText(String(createdTenantId)); }}
+                        className="text-sm px-3 py-1 bg-zinc-100 hover:bg-zinc-200 rounded text-zinc-700"
+                      >
+                        Copy
+                      </button>
+                      <button
+                        onClick={() => router.push('/login')}
+                        className="text-sm px-3 py-1 bg-zinc-900 hover:bg-zinc-800 text-white rounded"
+                      >
+                        Go to Login
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

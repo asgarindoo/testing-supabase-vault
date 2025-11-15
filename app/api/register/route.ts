@@ -32,6 +32,12 @@ export async function POST(req: Request) {
     // generate tenant keys
     const { publicKey, privateKey, encKey } = generateTenantKeys()
 
+    // check if tenant name already exists
+    const existing = await prisma.tenant.findFirst({ where: { name } })
+    if (existing) {
+      return NextResponse.json({ error: 'tenant name already registered' }, { status: 409 })
+    }
+
     // create tenant row
     const tenant = await prisma.tenant.create({ data: { name, publicKey } })
 
